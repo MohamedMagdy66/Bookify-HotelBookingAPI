@@ -11,13 +11,15 @@ namespace backend.Repositories
         public async Task<Booking> CreateBookingAsync(CreateBookingDto createBookingDto, string UserId)
         {
             var room = await _context.Rooms
-                .Include(r=>r.RoomType).FirstOrDefaultAsync(r => r.RoomId == createBookingDto.RoomId);
+                .Include(r => r.RoomType).FirstOrDefaultAsync(r => r.RoomId == createBookingDto.RoomId);
             if (room == null)
-                return null;
+            {
+                throw new Exception("Room not found");
+            }
             var pricePerNight = room.RoomType.PricePerNight;
             var numberOfNights = (createBookingDto.CheckOut - createBookingDto.CheckIn).Days;
             if (numberOfNights <= 0)
-                numberOfNights = 1;
+            { throw new Exception("Check-out date must be after check-in date"); }
             var TotalAmount = pricePerNight * numberOfNights;
             var newBooking = new Booking
             {
@@ -37,7 +39,7 @@ namespace backend.Repositories
         {
             return await _context.Bookings.Where(b => b.UserId == userId)
                 .Include(b => b.Room).ThenInclude(r => r.RoomType).Include(b => b.Payment)
-                .Select(b=> new BookingDto
+                .Select(b => new BookingDto
                 {
                     //booking props
                     BookingId = b.BookingId,
@@ -85,29 +87,67 @@ namespace backend.Repositories
             return booking;
         }
 
+        public async Task<Booking> GetBookingEntityByIdAsync(int bookingId, string userId)
+        {
+            return await _context.Bookings.FirstOrDefaultAsync(b => b.BookingId == bookingId && b.UserId == userId);
+        }
 
-
-        public async Task<bool> UpdateBookingStatusAsync(int bookingId, BookingStatus newStatus)
+        public async Task<Booking> UpdateBookingStatusAsync(int bookingId, BookingStatus newStatus)
         {
             // 1. ابحث عن الـ Entity الأصلية في الداتا بيز
             var bookingToUpdate = await _context.Bookings.FindAsync(bookingId);
 
-            // 2. اتأكد إنها (مش موجودة)
             if (bookingToUpdate == null)
             {
-                return false; // (ارجع "فشل" - ملقناش الحجز ده أصلاً)
+                return null;
             }
 
-            // 3. لو موجودة، عدل الحالة
             bookingToUpdate.bookingStatus = newStatus;
 
             // 4. (اختياري) إخبار الـ DbContext أن الحالة "تعدلت"
             _context.Entry(bookingToUpdate).State = EntityState.Modified;
-
-            // 5. حفظ التغييرات
             await _context.SaveChangesAsync();
+            return bookingToUpdate; // (ارجع "نجاح" - تم التعديل)
+        }
+        public async Task ConfirmPaymentAsync(int bookingId, string userId, string transactionId)
+        {
+            using (var transaction = await _context.Database.BeginTransactionAsync())
+            {
+                try
+                {
+                    var booking = await GetBookingEntityByIdAsync(bookingId, userId);
+                    if (booking == null)
+                        throw new KeyNotFoundException("Booking is not Found or user unauthorized");
+                    if (booking.bookingStatus != BookingStatus.Pending)
+                        throw new InvalidOperationException("Booking is already processed!");
+                    // لو عدي من ال 2 check 
+                    // يبقي كده الغرفة موجودة و الدفع لسا قيد الانتظار
+                    var newPayment = new Payment
+                    {
+                        BookingId = booking.BookingId,
+                        TransactionId = transactionId,
+                        Amount = booking.TotalAmount,
+                        PaymentDate = DateTime.Now,
+                        Method = PaymentMethod.Stripe, // default
+                        Status = PaymentStatus.Succeeded
+                    };
+                    await _context.Payments.AddAsync(newPayment);
+                    //  update the booking status before saving the payment
+                    booking.bookingStatus = BookingStatus.Confirmed;
+                    _context.Entry(booking).State = EntityState.Modified;
+                    // save both of them at once
+                    await _context.SaveChangesAsync();
+                    // لو كله نجح بنأكد الدفع
+                    await transaction.CommitAsync();
+                }
+                catch (Exception)
+                {
+                    await transaction.RollbackAsync();
+                    throw; // throw it to controller
+                }
+            }
 
-            return true; // (ارجع "نجاح" - تم التعديل)
+
         }
     }
 }

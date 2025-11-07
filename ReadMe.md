@@ -1,12 +1,32 @@
-**📌 Bookify Hotel Reservation System**
+🏨 Bookify – Hotel Reservation API
 
-Bookify is a full-stack ASP.NET Core web application designed to simplify hotel reservations.
-It allows customers to search rooms, view details, and book with secure Stripe payments.
-Admins can manage rooms, types, and bookings through a powerful dashboard.
-The system follows N-Tier architecture with Repository and Unit of Work patterns for scalability, maintainability, and clean code.
+Bookify is a complete hotel reservation RESTful API built with ASP.NET Core 9.0.
+It allows hotels to manage their available rooms and customers to easily search and book rooms.
 
-📂**Project Files** 
+🔹 Main Features
 
-You can access the full project files here:  
-👉 [Google Drive Link](https://drive.google.com/drive/folders/1aASzAOELCOFJ17qxE-LM8e_veMD-ZgR1?usp=drive_link)
+Hotel Role (Admin):
 
+Add, update, or delete room details.
+
+Manage hotel availability and pricing.
+
+Customer Role:
+
+Search for available rooms.
+
+Book rooms and choose payment methods (via Stripe or Cash on Arrival).
+
+🛠️ Technologies Used
+
+ASP.NET Core 9.0 (Web API)
+
+ASP.NET Identity for authentication and role management
+
+SQL Server as the database
+
+Repository Pattern for clean data access
+
+JWT Authentication for secure API access
+
+Options Pattern for configuration management
