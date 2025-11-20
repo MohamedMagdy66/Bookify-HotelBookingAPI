@@ -4,13 +4,16 @@
     {
         [Key]
         public int ImageId { get; set; }
-        public string ImageUrl { get; set; } = string.Empty;
+        [Required]
+        public string ImageUrl { get; set; }= string.Empty;
         // Cloudinary public id (used for deleting)
         public string? PublicId { get; set; }
         public bool IsMain { get; set; } = false;
-        // Foreign key to Room
+
+        [Required]
         public int RoomId { get; set; }
+
         [ForeignKey("RoomId")]
-        public Room Room { get; set; } 
+        public Room Room { get; set; }
     }
 }
